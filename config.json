@@ -1,0 +1,11 @@
+{
+  "listen_host": "127.0.0.1",
+  "listen_port": 11435,
+  "upstream_host": "ollama.com",
+  "upstream_port": 443,
+  "cooldown_seconds": 60,
+  "keys": [
+    { "name": "account-1", "api_key": "YOUR_KEY_HERE" },
+    { "name": "account-2", "api_key": "YOUR_KEY_HERE" }
+  ]
+}

@@ -2,7 +2,8 @@
 """Ollama Cloud API key rotation proxy.
 
 A reverse proxy that forwards requests to ollama.com and automatically
-rotates API keys when a 429 (rate limit) response is received.
+rotates API keys when a 429 (rate limit) or 503 (service unavailable)
+response is received.
 
 Zero external dependencies — uses only the Python standard library.
 """
@@ -24,6 +25,9 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger("ollama-proxy")
+
+# HTTP status codes that trigger key rotation and retry
+ROTATE_ON = frozenset([429, 503])
 
 HOP_BY_HOP = frozenset(
     [
@@ -108,10 +112,11 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
                 self._send_error(502, f"Bad Gateway: {e}")
                 return
 
-            if status == 429:
+            if status in ROTATE_ON:
                 self.server.rotator.mark_rate_limited(key_entry["api_key"])
                 logger.warning(
-                    "429 from upstream using key '%s', rotating...",
+                    "%d from upstream using key '%s', rotating...",
+                    status,
                     key_entry["name"],
                 )
                 continue
@@ -154,10 +159,10 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
         )
         resp = conn.getresponse()
 
-        if resp.status == 429:
+        if resp.status in ROTATE_ON:
             resp.read()  # drain body
             conn.close()
-            return (429, None, None)
+            return (resp.status, None, None)
 
         return (resp.status, resp, conn)
 
